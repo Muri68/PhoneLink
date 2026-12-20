@@ -76,3 +76,7 @@ swift test
 ## Credits
 
 Mirroring, sound, recording and clipboard access are done by [scrcpy](https://github.com/Genymobile/scrcpy), by Genymobile and Romain Vimont. PhoneLink is not affiliated with scrcpy, Google or Microsoft.
+
+## License
+
+[MIT](LICENSE). scrcpy is a separate project with its own license (Apache 2.0).
