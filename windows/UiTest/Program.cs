@@ -71,22 +71,18 @@ static class UiTest
     static bool AnyWindowHas(string text) => AutomationElement.RootElement.FindAll(TreeScope.Children, System.Windows.Automation.Condition.TrueCondition).Cast<AutomationElement>()
         .Any(w => { try { return w.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, text)) != null; } catch (Exception) { return false; } });
 
-    /// <summary>GitHub's computers have it on, which hides every banner.</summary>
+    /// <summary>GitHub's computers have it on, which hides every banner. Its button has the focus when the panel opens.</summary>
     static void TurnOffDoNotDisturb()
     {
+        string Bell() => string.Join("|", AutomationElement.RootElement
+            .FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd"))
+            .FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>()
+            .Select(x => x.Current.Name).Where(n => n.StartsWith("Notifications")));
+        if (!Bell().Contains("Do not disturb on")) { Console.WriteLine($"      Do Not Disturb is already off ({Bell()})"); return; }
         OpenCentre();
-        foreach (AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children, System.Windows.Automation.Condition.TrueCondition))
-            foreach (AutomationElement b in w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)))
-                try
-                {
-                    if (!b.Current.Name.Contains("disturb", StringComparison.OrdinalIgnoreCase)) continue;
-                    Console.WriteLine($"      found \"{b.Current.Name}\"");
-                    if (b.TryGetCurrentPattern(TogglePattern.Pattern, out var t)) { if (((TogglePattern)t).Current.ToggleState == ToggleState.On) ((TogglePattern)t).Toggle(); }
-                    else Press(b);
-                }
-                catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException) { }
-        Picture("4-do-not-disturb");
-        OpenCentre();
+        Forms.SendKeys.SendWait("{ENTER}");
+        Wait("Do Not Disturb is turned off for the test", () => !Bell().Contains("Do not disturb on"), 5);
+        Forms.SendKeys.SendWait("{ESC}");
     }
 
     static string NewestDownload(string pattern) => new DirectoryInfo(Downloads).GetFiles(pattern).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName ?? "";
@@ -194,7 +190,7 @@ static class UiTest
         TurnOffDoNotDisturb();
         Phone("notifications.txt", "NotificationRecord(0x1: pkg=com.whatsapp user=0)\n flags=0\n key=1\n when=1\n android.title=String (Amina)\n android.text=String (Hello from the test)\n mImportance=HIGH\n mIntercept=false\n");
         Wait("PhoneLink announces it", () => File.ReadAllText(Path.Combine(data, "notified.txt")) == "WhatsApp: Amina|Hello from the test\n");
-        Wait("Windows shows it", () => AnyWindowHas("Hello from the test"), 6);
+        Wait("Windows shows it", () => AnyWindowHas("Hello from the test"), 15);
         Picture("4-notification");
         Tick("Sync clipboard both ways");
         Wait("clipboard can be turned off", () => Text("ClipboardState") == "Off");
