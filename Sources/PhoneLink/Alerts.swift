@@ -41,7 +41,8 @@ final class NotificationWatcher {
     func start(onEvent: @escaping () -> Void, onEnd: @escaping () -> Void) {
         let out = Pipe()
         process.executableURL = URL(fileURLWithPath: Tools.adb)
-        process.arguments = ["-s", serial, "shell", "logcat -b events -T 1 -s notification_enqueue:I notification_cancel:I notification_cancel_all:I"]
+        // "canceled" is what dismissing one by hand is called; "cancel" is an app taking its own back.
+        process.arguments = ["-s", serial, "shell", "logcat -b events -T 1 -s notification_enqueue:I notification_cancel:I notification_canceled:I notification_cancel_all:I"]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice
