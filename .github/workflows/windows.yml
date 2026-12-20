@@ -30,12 +30,14 @@ jobs:
       - name: Press its buttons, without scrcpy on this computer
         run: ./out/uitest/UiTest.exe out/x64/PhoneLink.exe out/fake pictures/fake
       - name: Try the real scrcpy
+        if: ${{ !cancelled() }}
         run: |
           curl.exe -sSfL -o scrcpy.zip https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip
           if ((Get-FileHash scrcpy.zip).Hash -ne 'B12A2C4EE8BE317422451FC7DCF8EE20A71B5EA7EF9AD73DDD825A25316227A5') { throw 'wrong checksum' }
           Expand-Archive scrcpy.zip real
           ./out/uitest/UiTest.exe out/x64/PhoneLink.exe out/fake pictures/real real/scrcpy-win64-v5.0.1
       - name: Find scrcpy after winget installed it
+        if: ${{ !cancelled() }}
         run: |
           winget install --exact --id Genymobile.scrcpy --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity
           if ($LASTEXITCODE) { throw "winget failed: $LASTEXITCODE" }

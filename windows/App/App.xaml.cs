@@ -66,6 +66,7 @@ public partial class App : Application
     {
         trayNews = !title.StartsWith("PhoneLink");
         static string Cut(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
+        if (Environment.GetEnvironmentVariable("PHONELINK_DATA") != null) File.AppendAllText(Path.Combine(Folder, "notified.txt"), $"{title}|{text}\n"); // for UiTest
         tray?.ShowBalloonTip(5000, Cut(title, 63), Cut(text == "" ? " " : text, 255), Forms.ToolTipIcon.None);
     }
 

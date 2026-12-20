@@ -67,6 +67,28 @@ static class UiTest
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nint extra);
     static void OpenCentre() { keybd_event(0x5B, 0, 0, 0); keybd_event(0x4E, 0, 0, 0); keybd_event(0x4E, 0, 2, 0); keybd_event(0x5B, 0, 2, 0); Thread.Sleep(1500); }
 
+    /// <summary>Looks in the banner or the notification centre, which are windows of Windows itself.</summary>
+    static bool AnyWindowHas(string text) => AutomationElement.RootElement.FindAll(TreeScope.Children, System.Windows.Automation.Condition.TrueCondition).Cast<AutomationElement>()
+        .Any(w => { try { return w.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, text)) != null; } catch (Exception) { return false; } });
+
+    /// <summary>GitHub's computers have it on, which hides every banner.</summary>
+    static void TurnOffDoNotDisturb()
+    {
+        OpenCentre();
+        foreach (AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children, System.Windows.Automation.Condition.TrueCondition))
+            foreach (AutomationElement b in w.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)))
+                try
+                {
+                    if (!b.Current.Name.Contains("disturb", StringComparison.OrdinalIgnoreCase)) continue;
+                    Console.WriteLine($"      found \"{b.Current.Name}\"");
+                    if (b.TryGetCurrentPattern(TogglePattern.Pattern, out var t)) { if (((TogglePattern)t).Current.ToggleState == ToggleState.On) ((TogglePattern)t).Toggle(); }
+                    else Press(b);
+                }
+                catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException) { }
+        Picture("4-do-not-disturb");
+        OpenCentre();
+    }
+
     static string NewestDownload(string pattern) => new DirectoryInfo(Downloads).GetFiles(pattern).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName ?? "";
 
     [STAThread]
@@ -169,16 +191,11 @@ static class UiTest
         Press("AutoRotateButton");
         Wait("back to auto-rotate", () => Status() == "Phone is back to its own rotation setting");
 
+        TurnOffDoNotDisturb();
         Phone("notifications.txt", "NotificationRecord(0x1: pkg=com.whatsapp user=0)\n flags=0\n key=1\n when=1\n android.title=String (Amina)\n android.text=String (Hello from the test)\n mImportance=HIGH\n mIntercept=false\n");
-        // Do Not Disturb hides the banner on GitHub's computers, so look in the notification centre (Windows+N).
-        AutomationElement? Centre() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text), new PropertyCondition(AutomationElement.NameProperty, "Hello from the test")));
-        Thread.Sleep(4000);
-        OpenCentre();
-        Wait("Windows has the phone's notification", () => Centre() != null, 10);
+        Wait("PhoneLink announces it", () => File.ReadAllText(Path.Combine(data, "notified.txt")) == "WhatsApp: Amina|Hello from the test\n");
+        Wait("Windows shows it", () => AnyWindowHas("Hello from the test"), 6);
         Picture("4-notification");
-        OpenCentre();
-
         Tick("Sync clipboard both ways");
         Wait("clipboard can be turned off", () => Text("ClipboardState") == "Off");
         Phone("devices.txt", "");
