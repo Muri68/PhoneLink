@@ -570,7 +570,8 @@ public sealed class Model : INotifyPropertyChanged
         try
         {
             p = Child.Start(Tools.Adb, ["-s", serial, "shell",
-                "logcat -b events -T 1 -s notification_enqueue:I notification_cancel:I notification_cancel_all:I"],
+                // "canceled" is what dismissing one by hand is called; "cancel" is an app taking its own back.
+                "logcat -b events -T 1 -s notification_enqueue:I notification_cancel:I notification_canceled:I notification_cancel_all:I"],
                 () => ui.Post(_ => { if (watcher != null && watched == serial) Go(CheckNotifications()); }, null));
         }
         catch (Win32Exception) { alertsRetryAfter = DateTime.UtcNow.AddSeconds(5); return; }

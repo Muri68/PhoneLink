@@ -102,9 +102,10 @@ static class Live
             {
                 await Wait("notifications connect", () => m.AlertsState == "Active");
                 int before = pc.Notices.Count;
-                await Phone("cmd notification post -S bigtext -t 'PhoneLink check' phonelink_check 'You can dismiss this'");
+                string tag = "check" + Random.Shared.Next(); // a hidden one would stay hidden when posted again
+                await Phone($"cmd notification post -S bigtext -t 'PhoneLink check' {tag} 'You can dismiss this'");
                 await Wait("a new notification is shown", () => pc.Notices.Skip(before).Any(n => n.EndsWith("PhoneLink check")), 15);
-                const string key = "0|com.android.shell|2020|phonelink_check|2000";
+                string key = $"0|com.android.shell|2020|{tag}|2000";
                 await Phone($"cmd notification snooze --for 60000 {Names.Quote(key)}");
                 await Wait("it goes away when the phone's does", () => pc.Notices[^1] == "removed", 15);
             }
