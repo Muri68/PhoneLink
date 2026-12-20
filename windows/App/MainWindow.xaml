@@ -1,0 +1,91 @@
+<Window x:Class="PhoneLink.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="PhoneLink" Icon="PhoneLink.ico"
+        Width="560" Height="800" MinWidth="520" MinHeight="640" WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragEnter="OnDrag" DragOver="OnDrag" DragLeave="OnDragLeave" Drop="OnDrop">
+  <Window.Resources>
+    <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Margin" Value="4" />
+      <Setter Property="Padding" Value="8,7" />
+    </Style>
+    <Style x:Key="Quiet" TargetType="TextBlock">
+      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </Window.Resources>
+  <DockPanel Margin="16">
+    <DockPanel DockPanel.Dock="Top" LastChildFill="False">
+      <Image Source="PhoneLink.ico" Width="40" Height="40" Margin="4,0,10,0" />
+      <Ellipse x:Name="Dot" Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <TextBlock x:Name="PhoneName" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <ComboBox x:Name="Phones" VerticalAlignment="Center" DisplayMemberPath="Label" SelectionChanged="OnPhone" AutomationProperties.Name="Phone" />
+      <TextBlock x:Name="Kind" Style="{StaticResource Quiet}" Margin="8,0,0,0" />
+      <TextBlock x:Name="BatteryText" Style="{StaticResource Quiet}" Margin="10,0,0,0" />
+      <Button x:Name="WifiButton" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="4" Click="OnWifi" />
+      <ProgressBar x:Name="BusyBar" DockPanel.Dock="Right" IsIndeterminate="True" Width="48" VerticalAlignment="Center" Margin="4" />
+    </DockPanel>
+    <TextBlock x:Name="StatusText" DockPanel.Dock="Top" Style="{StaticResource Quiet}" TextWrapping="Wrap" MaxHeight="54" Margin="4,8,4,6"
+               TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+    <StackPanel x:Name="Setup" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+      <Button x:Name="InstallButton" Content="Install scrcpy" Margin="4" Click="OnInstall" ToolTip="Uses winget, which comes with Windows" />
+      <Button Content="Choose its folder…" Margin="4" Click="OnChooseFolder" />
+      <Button Content="scrcpy website" Margin="4" Click="OnWebsite" />
+    </StackPanel>
+    <UniformGrid DockPanel.Dock="Top" Columns="3">
+      <Button x:Name="MirrorButton" Style="{StaticResource Action}" FontWeight="SemiBold" Click="OnMirror" />
+      <Button x:Name="ScreenshotButton" Style="{StaticResource Action}" Content="Screenshot" Click="OnScreenshot" ToolTip="Save the phone's screen to Downloads and copy it" />
+      <Button x:Name="RecordButton" Style="{StaticResource Action}" Click="OnRecord" ToolTip="Record the phone's screen and sound to Downloads" />
+      <Button x:Name="RotateButton" Style="{StaticResource Action}" Content="Rotate" Click="OnRotate" ToolTip="Turn the phone between portrait and landscape" />
+      <Button x:Name="AutoRotateButton" Style="{StaticResource Action}" Content="Back to auto-rotate" Click="OnAutoRotate" />
+      <Button x:Name="AppButton" Style="{StaticResource Action}" Content="Open app…" Click="OnApp" ToolTip="Open one phone app in its own window, separate from the phone's screen" />
+    </UniformGrid>
+    <GroupBox DockPanel.Dock="Top" Header="Window options (sound changes now, the rest next time you start)" Margin="4,8,4,4" Padding="8">
+      <UniformGrid Columns="2">
+        <CheckBox Content="Play phone sound here" IsChecked="{Binding Sound}" />
+        <CheckBox Content="Keep window on top" IsChecked="{Binding OnTop}" />
+        <CheckBox Content="Phone screen off" IsChecked="{Binding ScreenOff}" />
+        <CheckBox Content="Smoother on slow Wi-Fi" IsChecked="{Binding Smooth}" />
+      </UniformGrid>
+    </GroupBox>
+    <DockPanel DockPanel.Dock="Top" Margin="4,4">
+      <TextBlock Text="{Binding ClipboardState, Mode=OneWay}" DockPanel.Dock="Right" Style="{StaticResource Quiet}" AutomationProperties.AutomationId="ClipboardState" />
+      <CheckBox Content="Sync clipboard both ways" IsChecked="{Binding ClipboardOn}" />
+    </DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="4,0,4,6">
+      <TextBlock Text="{Binding AlertsState, Mode=OneWay}" DockPanel.Dock="Right" Style="{StaticResource Quiet}" AutomationProperties.AutomationId="AlertsState" />
+      <CheckBox Content="Show phone notifications" IsChecked="{Binding AlertsOn}" />
+    </DockPanel>
+    <Button x:Name="DropButton" DockPanel.Dock="Top" HorizontalAlignment="Stretch" Margin="4" Padding="8,18" Click="OnSend"
+            Content="Drop files here to send them, or click to choose" />
+    <DockPanel DockPanel.Dock="Top" Margin="0,6,0,0">
+      <Button x:Name="UpButton" Content="↑" Margin="4" Click="OnUp" ToolTip="Up one folder" AutomationProperties.Name="Up one folder" />
+      <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Refresh" Margin="4" Click="OnRefresh" />
+      <ComboBox x:Name="Places" DockPanel.Dock="Right" Margin="4" Width="130" SelectionChanged="OnPlace" AutomationProperties.Name="Go to folder">
+        <ComboBoxItem Content="Go to…" IsSelected="True" />
+        <ComboBoxItem Content="Downloads" Tag="/sdcard/Download" />
+        <ComboBoxItem Content="Camera" Tag="/sdcard/DCIM/Camera" />
+        <ComboBoxItem Content="Pictures" Tag="/sdcard/Pictures" />
+        <ComboBoxItem Content="All storage" Tag="/sdcard" />
+      </ComboBox>
+      <TextBlock x:Name="FolderText" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+    <Grid>
+      <ListBox x:Name="FileList" Margin="4" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               MouseDoubleClick="OnFileOpen" KeyDown="OnFileKey" AutomationProperties.Name="Files on the phone">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Get" Padding="10,2" Click="OnGet" IsEnabled="{Binding DataContext.Idle, RelativeSource={RelativeSource AncestorType=Window}}" />
+              <TextBlock x:Name="Icon" Text="📄" Margin="0,0,8,0" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+              <DataTrigger Binding="{Binding IsFolder}" Value="True"><Setter TargetName="Icon" Property="Text" Value="📁" /></DataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock x:Name="NoFiles" Style="{StaticResource Quiet}" HorizontalAlignment="Center" IsHitTestVisible="False" />
+    </Grid>
+  </DockPanel>
+</Window>

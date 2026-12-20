@@ -1,0 +1,44 @@
+name: Windows
+on:
+  push:
+    paths: [windows/**, .github/workflows/windows.yml]
+  pull_request:
+    paths: [windows/**, .github/workflows/windows.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run: { working-directory: windows, shell: pwsh }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Check the logic
+        run: dotnet run --project Tests
+      - name: Build the app
+        run: |
+          foreach ($cpu in 'x64', 'arm64') {
+            dotnet publish App -c Release -r "win-$cpu" --self-contained -o "out/$cpu" -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none
+            if ($LASTEXITCODE) { exit 1 }
+            Copy-Item ../LICENSE "out/$cpu/LICENSE.txt"
+          }
+          dotnet build Fake -o fake; if ($LASTEXITCODE) { exit 1 }
+          dotnet build UiTest -o uitest; if ($LASTEXITCODE) { exit 1 }
+      - name: Press its buttons, without scrcpy on this computer
+        run: ./uitest/UiTest.exe out/x64/PhoneLink.exe fake pictures/fake
+      - name: Try the real scrcpy
+        run: |
+          curl.exe -sSfL -o scrcpy.zip https://github.com/Genymobile/scrcpy/releases/download/v5.0.1/scrcpy-win64-v5.0.1.zip
+          if ((Get-FileHash scrcpy.zip).Hash -ne 'B12A2C4EE8BE317422451FC7DCF8EE20A71B5EA7EF9AD73DDD825A25316227A5') { throw 'wrong checksum' }
+          Expand-Archive scrcpy.zip real
+          ./uitest/UiTest.exe out/x64/PhoneLink.exe fake pictures/real real/scrcpy-win64-v5.0.1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: windows/pictures }
+      - uses: actions/upload-artifact@v4
+        with: { name: PhoneLink-windows-x64, path: windows/out/x64 }
+      - uses: actions/upload-artifact@v4
+        with: { name: PhoneLink-windows-arm64, path: windows/out/arm64 }

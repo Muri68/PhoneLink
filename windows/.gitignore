@@ -1,0 +1,8 @@
+bin/
+obj/
+out/
+fake/
+uitest/
+pictures/
+real/
+scrcpy.zip

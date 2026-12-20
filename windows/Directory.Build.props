@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <Version>1.4.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>PhoneLink</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+</Project>
