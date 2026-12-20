@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     {
         m = model;
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height); // small laptops
         DataContext = m;
         m.PropertyChanged += (_, _) => Draw();
         Draw();

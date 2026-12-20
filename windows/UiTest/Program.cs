@@ -15,7 +15,7 @@ static class UiTest
     static bool Wait(string what, Func<bool> ok, double seconds = 15)
     {
         var t = Stopwatch.StartNew();
-        bool Check() { try { return ok(); } catch (Exception e) when (e is ElementNotAvailableException or IOException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return false; } }
+        bool Check() { try { return ok(); } catch (Exception e) when (e is ElementNotAvailableException or IOException or ArgumentException or NullReferenceException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return false; } }
         bool good;
         while (!(good = Check()) && t.Elapsed.TotalSeconds < seconds) Thread.Sleep(50);
         if (!good) { failed++; Picture("failed-" + failed); }
@@ -86,6 +86,7 @@ static class UiTest
         Wait("files are listed", () => In(App, AutomationElement.NameProperty, "photo ₦ é.jpg") != null);
         Wait("clipboard connects", () => Text("ClipboardState") == "Active");
         Wait("notifications connect", () => Text("AlertsState") == "Active");
+        Wait("the window fits on the screen", () => App!.Current.BoundingRectangle is var w && w.Top >= -8 && w.Bottom <= Forms.Screen.PrimaryScreen!.WorkingArea.Bottom + 8, 0);
         Picture("1-main");
 
         Phone("phone-clipboard.txt", "from phone ₦ é");

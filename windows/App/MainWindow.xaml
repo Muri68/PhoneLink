@@ -1,6 +1,6 @@
 <Window x:Class="PhoneLink.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="PhoneLink" Icon="PhoneLink.ico"
-        Width="560" Height="800" MinWidth="520" MinHeight="640" WindowStartupLocation="CenterScreen"
+        Width="560" Height="800" MinWidth="520" MinHeight="560" WindowStartupLocation="CenterScreen"
         AllowDrop="True" DragEnter="OnDrag" DragOver="OnDrag" DragLeave="OnDragLeave" Drop="OnDrop">
   <Window.Resources>
     <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -39,14 +39,13 @@
       <Button x:Name="AutoRotateButton" Style="{StaticResource Action}" Content="Back to auto-rotate" Click="OnAutoRotate" />
       <Button x:Name="AppButton" Style="{StaticResource Action}" Content="Open app…" Click="OnApp" ToolTip="Open one phone app in its own window, separate from the phone's screen" />
     </UniformGrid>
-    <GroupBox DockPanel.Dock="Top" Header="Window options (sound changes now, the rest next time you start)" Margin="4,8,4,4" Padding="8">
-      <UniformGrid Columns="2">
+    <TextBlock DockPanel.Dock="Top" Text="Window options (sound changes now, the rest next time you start)" Style="{StaticResource Quiet}" Margin="4,10,4,2" TextWrapping="Wrap" />
+    <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="4,0,4,6">
         <CheckBox Content="Play phone sound here" IsChecked="{Binding Sound}" />
         <CheckBox Content="Keep window on top" IsChecked="{Binding OnTop}" />
         <CheckBox Content="Phone screen off" IsChecked="{Binding ScreenOff}" />
         <CheckBox Content="Smoother on slow Wi-Fi" IsChecked="{Binding Smooth}" />
-      </UniformGrid>
-    </GroupBox>
+    </UniformGrid>
     <DockPanel DockPanel.Dock="Top" Margin="4,4">
       <TextBlock Text="{Binding ClipboardState, Mode=OneWay}" DockPanel.Dock="Right" Style="{StaticResource Quiet}" AutomationProperties.AutomationId="ClipboardState" />
       <CheckBox Content="Sync clipboard both ways" IsChecked="{Binding ClipboardOn}" />
