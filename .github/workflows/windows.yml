@@ -35,6 +35,11 @@ jobs:
           if ((Get-FileHash scrcpy.zip).Hash -ne 'B12A2C4EE8BE317422451FC7DCF8EE20A71B5EA7EF9AD73DDD825A25316227A5') { throw 'wrong checksum' }
           Expand-Archive scrcpy.zip real
           ./out/uitest/UiTest.exe out/x64/PhoneLink.exe out/fake pictures/real real/scrcpy-win64-v5.0.1
+      - name: Find scrcpy after winget installed it
+        run: |
+          winget install --exact --id Genymobile.scrcpy --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE) { throw "winget failed: $LASTEXITCODE" }
+          ./out/uitest/UiTest.exe out/x64/PhoneLink.exe out/fake pictures/winget installed
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: windows/pictures }

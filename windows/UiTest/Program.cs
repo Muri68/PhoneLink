@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Automation;
 using Forms = System.Windows.Forms;
 
-// UiTest <PhoneLink.exe> <folder with the fake tools> <folder for pictures> [folder with the real scrcpy]
+// UiTest <PhoneLink.exe> <folder with the fake tools> <folder for pictures> [folder with the real scrcpy | installed]
 // Presses PhoneLink's real buttons on Windows and checks what happens.
 static class UiTest
 {
@@ -64,6 +64,9 @@ static class UiTest
         Wait("quits", () => app.HasExited);
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nint extra);
+    static void OpenCentre() { keybd_event(0x5B, 0, 0, 0); keybd_event(0x4E, 0, 0, 0); keybd_event(0x4E, 0, 2, 0); keybd_event(0x5B, 0, 2, 0); Thread.Sleep(1500); }
+
     static string NewestDownload(string pattern) => new DirectoryInfo(Downloads).GetFiles(pattern).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName ?? "";
 
     [STAThread]
@@ -76,10 +79,22 @@ static class UiTest
         Directory.CreateDirectory(state);
         void Phone(string file, string text) => File.WriteAllText(Path.Combine(state, file), text);
 
+        Process app;
+        if (args is [_, _, _, "installed"])
+        {
+            Console.WriteLine("---- with scrcpy installed by winget");
+            Fresh("");
+            app = Start();
+            Wait("finds it by itself", () => Status().StartsWith("No phone"), 60);
+            Picture("7-winget");
+            Quit(app);
+            return failed == 0 ? 0 : 1;
+        }
+
         Console.WriteLine("---- with the stand-in phone");
         Phone("devices.txt", "TEST1 device model:Test_Phone\r\n");
         Fresh(fake);
-        var app = Start();
+        app = Start();
         if (!Wait("window opens", () => App != null, 60)) return 1;
         Wait("connects", () => Text("PhoneName") == "Test Phone");
         Wait("battery", () => Text("BatteryText") == "64%");
@@ -155,8 +170,14 @@ static class UiTest
         Wait("back to auto-rotate", () => Status() == "Phone is back to its own rotation setting");
 
         Phone("notifications.txt", "NotificationRecord(0x1: pkg=com.whatsapp user=0)\n flags=0\n key=1\n when=1\n android.title=String (Amina)\n android.text=String (Hello from the test)\n mImportance=HIGH\n mIntercept=false\n");
-        Thread.Sleep(3500);
+        // Do Not Disturb hides the banner on GitHub's computers, so look in the notification centre (Windows+N).
+        AutomationElement? Centre() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text), new PropertyCondition(AutomationElement.NameProperty, "Hello from the test")));
+        Thread.Sleep(4000);
+        OpenCentre();
+        Wait("Windows has the phone's notification", () => Centre() != null, 10);
         Picture("4-notification");
+        OpenCentre();
 
         Tick("Sync clipboard both ways");
         Wait("clipboard can be turned off", () => Text("ClipboardState") == "Off");

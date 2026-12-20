@@ -96,7 +96,43 @@ static class Live
                 await Wait("app window closes", () => !m.IsOpen(calculator));
                 await Wait("says so", () => m.Status.EndsWith("closed"));
             }
-            m.Select(m.Device!.Serial);
+            if (what.Contains("alerts"))
+            {
+                await Wait("notifications connect", () => m.AlertsState == "Active");
+                int before = pc.Notices.Count;
+                await Phone("cmd notification post -S bigtext -t 'PhoneLink check' phonelink_check 'You can dismiss this'");
+                await Wait("a new notification is shown", () => pc.Notices.Skip(before).Any(n => n.EndsWith("PhoneLink check")), 15);
+            }
+            if (what.Contains("mirror"))
+            {
+                m.ToggleMirror();
+                await Wait("mirror runs", () => m.Mirroring);
+                await Task.Delay(3000);
+                await Wait("and stays open", () => m.Mirroring, 0);
+                m.ToggleMirror();
+                await Wait("mirror closes", () => !m.Mirroring);
+            }
+            if (what.Contains("rotate"))
+            {
+                async Task<bool> Sideways() => (await Phone("dumpsys window displays | grep -o 'mCurrentRotation=ROTATION_[0-9]*' | head -1")) is var r && (r.EndsWith("_90") || r.EndsWith("_270"));
+                bool turned = false;
+                await m.Rotate();
+                for (int i = 0; i < 30 && !turned; i++) turned = await Sideways();
+                await Wait("turns to landscape", () => turned, 0);
+                await m.RestoreRotation();
+                for (int i = 0; i < 30 && turned; i++) turned = await Sideways();
+                string auto = await Phone("settings get system accelerometer_rotation");
+                await Wait("back to auto-rotate", () => !turned && auto == "1" && !m.RotationChanged, 0);
+            }
+            if (what.Contains("record"))
+            {
+                m.ToggleRecording();
+                await Wait("recording starts", () => m.Status.StartsWith("Recording the phone"), 25);
+                await Task.Delay(3000);
+                m.ToggleRecording();
+                await Wait("recording is saved", () => m.Status.StartsWith("Recording saved"));
+                if (what.Contains("keep")) File.Copy(pc.Revealed[^1], Path.Combine(Path.GetTempPath(), "phonelink-live.mp4"), true);
+            }
             await m.ShutDown();
             Console.WriteLine($"notices {pc.Notices.Count}");
             Directory.Delete(folder, true);
