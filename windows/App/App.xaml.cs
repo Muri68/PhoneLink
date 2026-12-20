@@ -34,8 +34,9 @@ public partial class App : Application
             try { File.AppendAllText(Path.Combine(Folder, "errors.log"), $"{DateTime.Now:s} {x.Exception}\n\n"); } catch (IOException) { }
             x.Handled = true;
         };
+        var toasts = new Toasts(Folder);
         settings = Settings.Load(Path.Combine(Folder, "settings.json"));
-        model = new Model(new WindowsPlatform(Notify), settings);
+        model = new Model(new WindowsPlatform(toasts, () => Dispatcher.BeginInvoke(() => model!.ShowPhone())), settings);
         window = new MainWindow(model);
         MainWindow = window;
         window.Closing += (_, c) =>
@@ -45,7 +46,7 @@ public partial class App : Application
             window.Hide();
             if (settings.ToldAboutTray) return;
             settings.ToldAboutTray = true; settings.Save();
-            Notify("PhoneLink is still running", "Find it next to the clock. Right-click its icon to quit.");
+            toasts.Show("tray", "PhoneLink is still running", "Find it next to the clock. Right-click its icon to quit.", () => Dispatcher.BeginInvoke(ShowWindow));
         };
         MakeTray();
         SessionEnding += (_, _) => _ = model.ShutDown();
@@ -60,22 +61,11 @@ public partial class App : Application
         window.Activate();
     }
 
-    bool trayNews; // what clicking the current message should do
-
-    void Notify(string title, string text)
-    {
-        trayNews = !title.StartsWith("PhoneLink");
-        static string Cut(string s, int n) => s.Length <= n ? s : s[..(n - 1)] + "…";
-        if (Environment.GetEnvironmentVariable("PHONELINK_DATA") != null) File.AppendAllText(Path.Combine(Folder, "notified.txt"), $"{title}|{text}\n"); // for UiTest
-        tray?.ShowBalloonTip(5000, Cut(title, 63), Cut(text == "" ? " " : text, 255), Forms.ToolTipIcon.None);
-    }
-
     void MakeTray()
     {
         using var icon = GetResourceStream(new Uri("pack://application:,,,/PhoneLink.ico")).Stream;
         tray = new Forms.NotifyIcon { Icon = new System.Drawing.Icon(icon, Forms.SystemInformation.SmallIconSize), Text = "PhoneLink", Visible = true };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) ShowWindow(); };
-        tray.BalloonTipClicked += (_, _) => { if (trayNews) model!.ShowPhone(); else ShowWindow(); };
         var menu = new Forms.ContextMenuStrip();
         menu.Opening += (_, e) => { e.Cancel = false; FillMenu(menu); };
         menu.Items.Add(""); // an empty menu would never open

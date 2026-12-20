@@ -28,7 +28,9 @@ static class Live
         public string? ReadClipboard() => Text;
         public void WriteClipboard(string t) { Text = t; Copies++; }
         public void CopyImage(string file) => Copies++;
-        public void Notify(string title, string text) => Notices.Add(title);
+        public bool CanNotify => true;
+        public void Notify(string id, string title, string text) => Notices.Add(title);
+        public void RemoveNotice(string id) => Notices.Add("removed");
         public void Reveal(string file) => Revealed.Add(file);
         public void BringToFront(Child window) { }
         static void Signal(Child c, string s) => Process.Start("/bin/kill", [s, c.Process.Id.ToString()]).WaitForExit();
@@ -102,6 +104,9 @@ static class Live
                 int before = pc.Notices.Count;
                 await Phone("cmd notification post -S bigtext -t 'PhoneLink check' phonelink_check 'You can dismiss this'");
                 await Wait("a new notification is shown", () => pc.Notices.Skip(before).Any(n => n.EndsWith("PhoneLink check")), 15);
+                string key = (await Phone("cmd notification list")).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains("phonelink_check")) ?? "";
+                await Phone($"cmd notification snooze --for 60000 {Names.Quote(key)}");
+                await Wait("it goes away when the phone's does", () => pc.Notices[^1] == "removed", 15);
             }
             if (what.Contains("mirror"))
             {

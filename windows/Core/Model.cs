@@ -16,7 +16,10 @@ public interface IPlatform
     string? ReadClipboard();
     void WriteClipboard(string text);
     void CopyImage(string file);
-    void Notify(string title, string text);
+    /// <summary>False when the user has turned PhoneLink's notifications off in the computer's settings.</summary>
+    bool CanNotify { get; }
+    void Notify(string id, string title, string text);
+    void RemoveNotice(string id);
     void Reveal(string file);
     void BringToFront(Child window);
     /// <summary>Asks a program with a window to close.</summary>
@@ -535,7 +538,7 @@ public sealed class Model : INotifyPropertyChanged
         if (b.Charging || b.Level > 25) lowWarned = false;
         if (b.Level > 20 || b.Charging || lowWarned) return;
         lowWarned = true;
-        pc.Notify("Phone battery is low", $"{b.Level}% left. Plug in your phone.");
+        pc.Notify("battery", "Phone battery is low", $"{b.Level}% left. Plug in your phone.");
     }
 
     // ---- Phone notifications ----
@@ -594,12 +597,14 @@ public sealed class Model : INotifyPropertyChanged
                 if (watcher != w) continue;
                 if (PhoneNotification.Parse(r.Text) is { } now)
                 {
-                    AlertsState = "Active";
-                    foreach (var n in tracker.Update(now))
+                    AlertsState = pc.CanNotify ? "Active" : "Blocked in this computer's settings";
+                    var (fresh, gone) = tracker.Update(now);
+                    foreach (var key in gone) pc.RemoveNotice(key);
+                    foreach (var n in fresh)
                     {
                         if (!settings.AppNames.ContainsKey(n.Package)) _ = LoadAppNames();
                         string app = AppName(n.Package);
-                        pc.Notify(n.Title == "" || n.Title == app ? app : $"{app}: {n.Title}", n.Text);
+                        pc.Notify(n.Key, n.Title == "" || n.Title == app ? app : $"{app}: {n.Title}", n.Text);
                     }
                 }
                 await Task.Delay(1700);

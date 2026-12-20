@@ -64,26 +64,9 @@ static class UiTest
         Wait("quits", () => app.HasExited);
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nint extra);
-    static void OpenCentre() { keybd_event(0x5B, 0, 0, 0); keybd_event(0x4E, 0, 0, 0); keybd_event(0x4E, 0, 2, 0); keybd_event(0x5B, 0, 2, 0); Thread.Sleep(1500); }
-
-    /// <summary>Looks in the banner or the notification centre, which are windows of Windows itself.</summary>
-    static bool AnyWindowHas(string text) => AutomationElement.RootElement.FindAll(TreeScope.Children, System.Windows.Automation.Condition.TrueCondition).Cast<AutomationElement>()
-        .Any(w => { try { return w.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, text)) != null; } catch (Exception) { return false; } });
-
-    /// <summary>GitHub's computers have it on, which hides every banner. Its button has the focus when the panel opens.</summary>
-    static void TurnOffDoNotDisturb()
-    {
-        string Bell() => string.Join("|", AutomationElement.RootElement
-            .FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "Shell_TrayWnd"))
-            .FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button)).Cast<AutomationElement>()
-            .Select(x => x.Current.Name).Where(n => n.StartsWith("Notifications")));
-        if (!Bell().Contains("Do not disturb on")) { Console.WriteLine($"      Do Not Disturb is already off ({Bell()})"); return; }
-        OpenCentre();
-        Forms.SendKeys.SendWait("{ENTER}");
-        Wait("Do Not Disturb is turned off for the test", () => !Bell().Contains("Do not disturb on"), 5);
-        Forms.SendKeys.SendWait("{ESC}");
-    }
+    /// <summary>The notifications that Windows itself has from PhoneLink.</summary>
+    static string[] Notices() => [.. Windows.UI.Notifications.ToastNotificationManager.History.GetHistory("Muri68.PhoneLink")
+        .Select(n => string.Join("|", n.Content.GetElementsByTagName("text").Select(t => t.InnerText)))];
 
     static string NewestDownload(string pattern) => new DirectoryInfo(Downloads).GetFiles(pattern).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()?.FullName ?? "";
 
@@ -187,11 +170,12 @@ static class UiTest
         Press("AutoRotateButton");
         Wait("back to auto-rotate", () => Status() == "Phone is back to its own rotation setting");
 
-        TurnOffDoNotDisturb();
-        Phone("notifications.txt", "NotificationRecord(0x1: pkg=com.whatsapp user=0)\n flags=0\n key=1\n when=1\n android.title=String (Amina)\n android.text=String (Hello from the test)\n mImportance=HIGH\n mIntercept=false\n");
-        Wait("PhoneLink announces it", () => File.ReadAllText(Path.Combine(data, "notified.txt")) == "WhatsApp: Amina|Hello from the test\n");
-        Wait("Windows shows it", () => AnyWindowHas("Hello from the test"), 15);
+        Phone("notifications.txt", "NotificationRecord(0x1: pkg=com.whatsapp user=0)\n flags=0\n key=1\n when=1\n android.title=String (Amina & co)\n android.text=String (Hello <from> ₦)\n mImportance=HIGH\n mIntercept=false\n");
+        Wait("Windows has the phone's notification", () => Notices() is ["WhatsApp: Amina & co|Hello <from> ₦"]);
         Picture("4-notification");
+        Phone("notifications.txt", "");
+        Wait("dismissing it on the phone removes it here", () => Notices().Length == 0);
+
         Tick("Sync clipboard both ways");
         Wait("clipboard can be turned off", () => Text("ClipboardState") == "Off");
         Phone("devices.txt", "");

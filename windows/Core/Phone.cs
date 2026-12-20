@@ -100,19 +100,22 @@ public sealed record PhoneNotification(string Key, string Package)
 public sealed class NotificationTracker
 {
     readonly Dictionary<string, string> seen = [];
+    readonly HashSet<string> shown = [];
     bool primed;
 
     /// <summary>The first look only records what is already there, so connecting does not replay old ones.</summary>
-    public List<PhoneNotification> Update(List<PhoneNotification> now)
+    public (List<PhoneNotification> New, List<string> Gone) Update(List<PhoneNotification> now)
     {
         var fresh = new List<PhoneNotification>();
         foreach (var n in now.Where(n => n.WorthShowing && seen.GetValueOrDefault(n.Key) != n.Signature))
         {
             seen[n.Key] = n.Signature;
-            if (primed) fresh.Add(n);
+            if (primed) { fresh.Add(n); shown.Add(n.Key); }
         }
+        List<string> gone = [.. shown.Except(now.Select(n => n.Key))];
+        shown.ExceptWith(gone);
         primed = true;
-        return fresh;
+        return (fresh, gone);
     }
 }
 

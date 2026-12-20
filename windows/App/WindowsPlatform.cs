@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 namespace PhoneLink;
 
 /// <summary>The parts of Windows that the model uses.</summary>
-sealed class WindowsPlatform(Action<string, string> notify) : IPlatform
+sealed class WindowsPlatform(Toasts toasts, Action clicked) : IPlatform
 {
     [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
@@ -64,7 +64,9 @@ sealed class WindowsPlatform(Action<string, string> notify) : IPlatform
         Try(() => { Clipboard.SetImage(image); return ""; });
     }
 
-    public void Notify(string title, string text) => notify(title, text);
+    public bool CanNotify => toasts.Allowed;
+    public void Notify(string id, string title, string text) => toasts.Show(id, title, text, clicked);
+    public void RemoveNotice(string id) => toasts.Remove(id);
 
     public void Reveal(string file)
     {

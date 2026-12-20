@@ -62,10 +62,13 @@ Is(Shows(Record(1, "a")) && !Shows(Record(1, "a", flags: "GROUP_SUMMARY")) && !S
     && !Shows(Record(1, "a", flags: "ONGOING_EVENT|NO_CLEAR")) && Shows(Record(1, "a", flags: "ONGOING_EVENT", extra: " category=call"))
     && !Shows(Record(1, "a").Replace("mIntercept=false", "mIntercept=true")), "which notifications are shown");
 var tracker = new NotificationTracker();
-Same(tracker.Update(Look(Record(1, "old"))), [], "old notifications are not replayed");
-Same(tracker.Update(Look(Record(1, "old") + Record(2, "hi"))).Select(n => n.Text), ["hi"], "a new notification");
-Same(tracker.Update(Look(Record(1, "old") + Record(2, "hi"))), [], "shown once");
-Same(tracker.Update(Look(Record(1, "old") + Record(2, "hi", when: 2))).Select(n => n.Text), ["hi"], "sent twice");
+Same(tracker.Update(Look(Record(1, "old"))).New, [], "old notifications are not replayed");
+Same(tracker.Update(Look(Record(1, "old") + Record(2, "hi"))).New.Select(n => n.Text), ["hi"], "a new notification");
+Same(tracker.Update(Look(Record(1, "old") + Record(2, "hi"))).New, [], "shown once");
+Same(tracker.Update(Look(Record(1, "old") + Record(2, "hi", when: 2))).New.Select(n => n.Text), ["hi"], "sent twice");
+var after = tracker.Update(Look(Record(1, "old")));
+Same(after.Gone, ["0|com.chat|2|null|10"], "a dismissed notification is reported");
+Same(after.New, [], "and nothing else");
 
 // Apps
 var apps = Apps.Parse("[server] INFO: List of apps:\r\n * App Market      com.heytap.market\r\n - WhatsApp        com.whatsapp\r\n");

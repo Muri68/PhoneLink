@@ -61,7 +61,7 @@ PhoneLink reconnects over Wi-Fi by itself, even if the phone's address changes. 
 - **USB and Wi-Fi together:** PhoneLink stays on the connection it is using. Choose the other one in the menu next to the green dot.
 - **Lost connection:** open windows close when the phone disconnects. Open them again once it is back.
 - **Black window:** banking and other protected apps do not allow their screen to be shown elsewhere.
-- **Notifications:** macOS asks for permission the first time. On Windows, a notification stays until you dismiss it, even if you have read it on the phone.
+- **Notifications:** macOS asks for permission the first time.
 
 ## Privacy and security
 
