@@ -95,13 +95,16 @@ public sealed class Model : INotifyPropertyChanged
         selected = serial;
         files = [];
         Changed();
-        _ = Refresh();
-        _ = List();
+        Go(Refresh());
+        Go(List());
     }
 
     Task<Result> Adb(string[] args, double timeout = 20, bool mergeErrors = true) =>
         Runner.Run(Tools.Adb, selected == null ? args : ["-s", selected, .. args], timeout, mergeErrors);
     Task<Result> Shell(string command, double timeout = 20, bool mergeErrors = true) => Adb(["shell", command], timeout, mergeErrors);
+
+    /// <summary>Starts work without waiting for it. An unexpected error reaches the window's error log instead of vanishing.</summary>
+    public static async void Go(Task? work) { if (work != null) await work; }
 
     static async Task After(double seconds, Action then) { await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, seconds))); then(); }
 
@@ -115,7 +118,7 @@ public sealed class Model : INotifyPropertyChanged
     {
         while (!quitting)
         {
-            _ = Refresh();
+            Go(Refresh());
             for (int i = 0; i < 6 && !quitting; i++) { CheckClipboard(); await Task.Delay(500); }
         }
     }
@@ -191,11 +194,11 @@ public sealed class Model : INotifyPropertyChanged
             UpdateAlerts();
             UpdateSound();
             if (!Ready) { Battery = null; nextBattery = default; }
-            else if (DateTime.UtcNow > nextBattery) { nextBattery = DateTime.UtcNow.AddMinutes(1); _ = CheckBattery(); }
+            else if (DateTime.UtcNow > nextBattery) { nextBattery = DateTime.UtcNow.AddMinutes(1); Go(CheckBattery()); }
             if (!Ready && !Busy && settings.WifiAddress != "" && DateTime.UtcNow > nextAutoConnect)
             {
                 nextAutoConnect = DateTime.UtcNow.AddSeconds(8);
-                _ = AutoConnect();
+                Go(AutoConnect());
             }
         }
         finally { refreshing = false; }
@@ -228,7 +231,7 @@ public sealed class Model : INotifyPropertyChanged
         if (old == address) return;
         settings.WifiAddress = address;
         Save();
-        if (old != "") _ = Runner.Run(Tools.Adb, ["disconnect", old], 8);
+        if (old != "") Go(Runner.Run(Tools.Adb, ["disconnect", old], 8));
     }
 
     public async Task GoWireless()
@@ -314,8 +317,8 @@ public sealed class Model : INotifyPropertyChanged
 
     public void ToggleMirror()
     {
-        if (mirror != null) { stoppingMirror = true; _ = Stop(mirror); }
-        else _ = Mirror(1);
+        if (mirror != null) { stoppingMirror = true; Go(Stop(mirror)); }
+        else Go(Mirror(1));
     }
 
     async Task Mirror(int attempt)
@@ -335,7 +338,7 @@ public sealed class Model : INotifyPropertyChanged
         Changed();
         if (quitting) return;
         // Two scrcpys starting at the same moment can trip each other up (see Apps.List).
-        if (failed && Ready && attempt < 3 && Early(started)) { _ = Mirror(attempt + 1); return; }
+        if (failed && Ready && attempt < 3 && Early(started)) { Go(Mirror(attempt + 1)); return; }
         UpdateSound();
         await RestoreRotation();
         if (failed) Status = "Mirroring stopped. " + (p.Problem ?? $"(scrcpy code {p.ExitCode})");
@@ -354,8 +357,8 @@ public sealed class Model : INotifyPropertyChanged
         if (soundPlayer != null || soundFailures >= 4) return;
         soundAfter ??= DateTime.UtcNow.AddSeconds(1.5); // let the window start first
         double wait = (soundAfter.Value - DateTime.UtcNow).TotalSeconds;
-        if (wait > 0) _ = After(wait + 0.05, UpdateSound);
-        else _ = PlaySound();
+        if (wait > 0) Go(After(wait + 0.05, UpdateSound));
+        else Go(PlaySound());
     }
 
     async Task PlaySound()
@@ -391,7 +394,7 @@ public sealed class Model : INotifyPropertyChanged
     public void OpenApp(string package)
     {
         if (windows.TryGetValue(package, out var open)) pc.BringToFront(open);
-        else _ = OpenApp(package, 1);
+        else Go(OpenApp(package, 1));
     }
 
     async Task OpenApp(string package, int attempt)
@@ -412,14 +415,14 @@ public sealed class Model : INotifyPropertyChanged
         closing.Remove(package);
         Changed();
         if (quitting) return;
-        if (failed && Ready && attempt < 3 && Early(started)) { _ = OpenApp(package, attempt + 1); return; }
+        if (failed && Ready && attempt < 3 && Early(started)) { Go(OpenApp(package, attempt + 1)); return; }
         UpdateSound();
         Status = failed ? $"{name} closed unexpectedly. Check the phone is connected and try again." : $"{name} closed";
     }
 
     public void CloseApp(string package)
     {
-        if (windows.TryGetValue(package, out var p) && closing.Add(package)) _ = Stop(p);
+        if (windows.TryGetValue(package, out var p) && closing.Add(package)) Go(Stop(p));
     }
 
     /// <summary>Once per run is enough, unless it fails or the user asks again.</summary>
@@ -450,7 +453,7 @@ public sealed class Model : INotifyPropertyChanged
     {
         if (recorder != null) { recordingStopped = true; Status = "Finishing the recording…"; pc.Interrupt(recorder); return; }
         recordingStopped = false;
-        _ = Record(1);
+        Go(Record(1));
     }
 
     static long Size(string file) { var f = new FileInfo(file); return f.Exists ? f.Length : 0; }
@@ -470,7 +473,7 @@ public sealed class Model : INotifyPropertyChanged
         recorder = p; recordingTry = attempt;
         Changed();
         Status = "Starting to record…";
-        _ = WatchStart(p);
+        Go(WatchStart(p));
         await p.Exited;
         FinishRecording(p);
     }
@@ -508,7 +511,7 @@ public sealed class Model : INotifyPropertyChanged
         {
             try { File.Delete(recordingFile); } catch (IOException) { }
             if (recordingStopped) Status = "Stopped before anything was recorded";
-            else if (Ready && recordingTry < 3 && !quitting) _ = Record(recordingTry + 1);
+            else if (Ready && recordingTry < 3 && !quitting) Go(Record(recordingTry + 1));
             else Status = "Recording failed. " + (p.Problem ?? $"(scrcpy code {p.ExitCode})");
             return;
         }
@@ -555,7 +558,7 @@ public sealed class Model : INotifyPropertyChanged
         if (watcher != null && watched != want) { var old = watcher; watcher = null; old.Kill(); }
         if (!AlertsOn) { AlertsState = "Off"; return; }
         if (want == null) { AlertsState = "Waiting"; return; }
-        if (watcher == null && DateTime.UtcNow > alertsRetryAfter) _ = WatchNotifications(want);
+        if (watcher == null && DateTime.UtcNow > alertsRetryAfter) Go(WatchNotifications(want));
     }
 
     /// <summary>Follows the phone's event log, which says when a notification is posted or removed.
@@ -568,12 +571,12 @@ public sealed class Model : INotifyPropertyChanged
         {
             p = Child.Start(Tools.Adb, ["-s", serial, "shell",
                 "logcat -b events -T 1 -s notification_enqueue:I notification_cancel:I notification_cancel_all:I"],
-                () => ui.Post(_ => { if (watcher != null && watched == serial) _ = CheckNotifications(); }, null));
+                () => ui.Post(_ => { if (watcher != null && watched == serial) Go(CheckNotifications()); }, null));
         }
         catch (Win32Exception) { alertsRetryAfter = DateTime.UtcNow.AddSeconds(5); return; }
         (watcher, watched) = (p, serial);
-        if (settings.AppNames.Count == 0) _ = LoadAppNames();
-        _ = CheckNotifications(); // what is there now, or what was missed while disconnected
+        if (settings.AppNames.Count == 0) Go(LoadAppNames());
+        Go(CheckNotifications()); // what is there now, or what was missed while disconnected
         await p.Exited;
         if (watcher != p) return;
         watcher = null;
@@ -602,7 +605,7 @@ public sealed class Model : INotifyPropertyChanged
                     foreach (var key in gone) pc.RemoveNotice(key);
                     foreach (var n in fresh)
                     {
-                        if (!settings.AppNames.ContainsKey(n.Package)) _ = LoadAppNames();
+                        if (!settings.AppNames.ContainsKey(n.Package)) Go(LoadAppNames());
                         string app = AppName(n.Package);
                         pc.Notify(n.Key, n.Title == "" || n.Title == app ? app : $"{app}: {n.Title}", n.Text);
                     }
@@ -614,7 +617,7 @@ public sealed class Model : INotifyPropertyChanged
     }
 
     /// <summary>Clicking a notification shows the phone.</summary>
-    public void ShowPhone() { if (mirror == null) _ = Mirror(1); else pc.BringToFront(mirror); }
+    public void ShowPhone() { if (mirror == null) Go(Mirror(1)); else pc.BringToFront(mirror); }
 
     // ---- Rotation ----
 
@@ -682,7 +685,7 @@ public sealed class Model : INotifyPropertyChanged
     {
         string? want = ClipboardOn && Ready && !quitting ? selected : null;
         if (session is { } s && s.Serial != want) { session = null; clipboardLive = false; s.Stop(); Changed(); }
-        if (session == null && want != null && DateTime.UtcNow > clipboardRetryAfter) _ = SyncClipboard(want);
+        if (session == null && want != null && DateTime.UtcNow > clipboardRetryAfter) Go(SyncClipboard(want));
     }
 
     async Task SyncClipboard(string serial)
@@ -718,7 +721,7 @@ public sealed class Model : INotifyPropertyChanged
     {
         if (pc.ClipboardChange is var now && now == lastChange) return;
         lastChange = now;
-        if (clipboardLive && pc.ReadClipboard() is { Length: > 0 } text) _ = session?.Send(Plain(text));
+        if (clipboardLive && pc.ReadClipboard() is { Length: > 0 } text) Go(session?.Send(Plain(text)));
     }
 
     // ---- Files ----
@@ -759,7 +762,7 @@ public sealed class Model : INotifyPropertyChanged
         Changed();
     }
 
-    public void Open(string path) { folder = path; files = []; Changed(); _ = List(); }
+    public void Open(string path) { folder = path; files = []; Changed(); Go(List()); }
     public void Up() { if (folder != "/sdcard") Open(folder[..folder.LastIndexOf('/')]); }
 
     string FreeDownload(string name) => Path.Combine(pc.Downloads, Names.Free(Names.Safe(name), n => Path.Exists(Path.Combine(pc.Downloads, n))));

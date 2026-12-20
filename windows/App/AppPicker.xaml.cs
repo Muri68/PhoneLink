@@ -23,7 +23,7 @@ public partial class AppPicker : Window
         InitializeComponent();
         m.PropertyChanged += OnChanged;
         Closed += (_, _) => m.PropertyChanged -= OnChanged;
-        Loaded += (_, _) => { Search.Focus(); _ = m.LoadAppNames(); }; // picks up newly installed apps
+        Loaded += (_, _) => { Search.Focus(); Model.Go(m.LoadAppNames()); }; // picks up newly installed apps
         Draw();
     }
 
@@ -65,6 +65,6 @@ public partial class AppPicker : Window
     }
 
     void OnCloseApp(object s, RoutedEventArgs e) { if (s is FrameworkElement { DataContext: Row r }) m.CloseApp(r.Package); }
-    void OnRefresh(object s, RoutedEventArgs e) => _ = m.LoadAppNames(again: true);
+    void OnRefresh(object s, RoutedEventArgs e) => Model.Go(m.LoadAppNames(again: true));
     void OnCancel(object s, RoutedEventArgs e) => Close();
 }

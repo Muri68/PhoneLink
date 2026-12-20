@@ -104,7 +104,7 @@ static class Live
                 int before = pc.Notices.Count;
                 await Phone("cmd notification post -S bigtext -t 'PhoneLink check' phonelink_check 'You can dismiss this'");
                 await Wait("a new notification is shown", () => pc.Notices.Skip(before).Any(n => n.EndsWith("PhoneLink check")), 15);
-                string key = (await Phone("cmd notification list")).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains("phonelink_check")) ?? "";
+                const string key = "0|com.android.shell|2020|phonelink_check|2000";
                 await Phone($"cmd notification snooze --for 60000 {Names.Quote(key)}");
                 await Wait("it goes away when the phone's does", () => pc.Notices[^1] == "removed", 15);
             }

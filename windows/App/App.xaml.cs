@@ -26,7 +26,7 @@ public partial class App : Application
         var quitNow = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\PhoneLink.Quit");
         bool quit = e.Args.Contains("--quit");
         if (!first || quit) { if (!first) (quit ? quitNow : showAgain).Set(); Shutdown(); return; } // already running: tell that one
-        ThreadPool.RegisterWaitForSingleObject(quitNow, (_, _) => Dispatcher.BeginInvoke(() => _ = Quit()), null, -1, true);
+        ThreadPool.RegisterWaitForSingleObject(quitNow, (_, _) => Dispatcher.BeginInvoke(() => Model.Go(Quit())), null, -1, true);
         ThreadPool.RegisterWaitForSingleObject(showAgain, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, -1, false);
 
         DispatcherUnhandledException += (_, x) =>
@@ -49,9 +49,9 @@ public partial class App : Application
             toasts.Show("tray", "PhoneLink is still running", "Find it next to the clock. Right-click its icon to quit.", () => Dispatcher.BeginInvoke(ShowWindow));
         };
         MakeTray();
-        SessionEnding += (_, _) => _ = model.ShutDown();
+        SessionEnding += (_, _) => Model.Go(model.ShutDown());
         if (!e.Args.Contains("--hidden")) window.Show();
-        _ = model.Run();
+        Model.Go(model.Run());
     }
 
     void ShowWindow()
@@ -91,17 +91,17 @@ public partial class App : Application
         if (m.RecentApps.Count > 0) apps.DropDownItems.Add(new Forms.ToolStripSeparator());
         apps.DropDownItems.Add(Item("Choose app…", () => { ShowWindow(); window!.ChooseApp(); }));
         Add(apps);
-        Add(Item("Rotate phone", () => _ = m.Rotate(), m.Ready && !m.Rotating));
-        if (m.RotationChanged) Add(Item("Back to auto-rotate", () => _ = m.RestoreRotation(), m.Ready));
-        Add(Item("Take screenshot", () => _ = m.Screenshot(), m.Ready));
+        Add(Item("Rotate phone", () => Model.Go(m.Rotate()), m.Ready && !m.Rotating));
+        if (m.RotationChanged) Add(Item("Back to auto-rotate", () => Model.Go(m.RestoreRotation()), m.Ready));
+        Add(Item("Take screenshot", () => Model.Go(m.Screenshot()), m.Ready));
         Add(Item(m.Recording ? "Stop recording" : "Record screen", m.ToggleRecording, m.Ready || m.Recording));
         Add(Item("Send files…", () => window!.ChooseFiles(), m.Ready));
         Add(Item("Sync clipboard", () => m.ClipboardOn = !m.ClipboardOn, tick: m.ClipboardOn));
         Add(Item("Show phone notifications", () => m.AlertsOn = !m.AlertsOn, tick: m.AlertsOn));
-        if (m.CanReconnect) Add(Item("Reconnect over Wi-Fi", () => _ = m.Reconnect()));
+        if (m.CanReconnect) Add(Item("Reconnect over Wi-Fi", () => Model.Go(m.Reconnect())));
         Add(new Forms.ToolStripSeparator());
         Add(Item("Open PhoneLink", ShowWindow));
-        Add(Item("Quit PhoneLink", () => _ = Quit()));
+        Add(Item("Quit PhoneLink", () => Model.Go(Quit())));
     }
 
     public async Task Quit()

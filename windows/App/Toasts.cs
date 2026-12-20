@@ -13,6 +13,7 @@ namespace PhoneLink;
 sealed class Toasts
 {
     public const string Id = "Muri68.PhoneLink";
+    const string Group = "phone";
     readonly ToastNotifier? notifier;
     readonly Dictionary<string, ToastNotification> shown = []; // also keeps their click handlers alive
 
@@ -33,7 +34,8 @@ sealed class Toasts
         catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException) { }
     }
 
-    public bool Allowed { get { try { return notifier?.Setting == NotificationSetting.Enabled; } catch (COMException) { return false; } } }
+    /// <summary>Windows gives an error instead of an answer until the first notification has been shown.</summary>
+    public bool Allowed { get { try { return notifier != null && notifier.Setting == NotificationSetting.Enabled; } catch (Exception e) when (e is COMException or ArgumentException) { return true; } } }
 
     /// <summary>Windows limits how long a name can be.</summary>
     static string Tag(string id) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..32];
@@ -46,7 +48,7 @@ sealed class Toasts
             var xml = new XmlDocument();
             xml.LoadXml(new XElement("toast", new XElement("visual", new XElement("binding", new XAttribute("template", "ToastGeneric"),
                 new XElement("text", Clean(title)), new XElement("text", Clean(text))))).ToString());
-            var t = new ToastNotification(xml) { Tag = Tag(id) };
+            var t = new ToastNotification(xml) { Tag = Tag(id), Group = Group };
             t.Activated += (_, _) => clicked();
             shown[id] = t;
             notifier?.Show(t);
@@ -57,6 +59,7 @@ sealed class Toasts
     public void Remove(string id)
     {
         if (!shown.Remove(id)) return;
-        try { ToastNotificationManager.History.Remove(Tag(id), "", Id); } catch (COMException) { }
+        try { ToastNotificationManager.History.Remove(Tag(id), Group, Id); }
+        catch (Exception e) when (e is COMException or ArgumentException) { } // already gone
     }
 }
