@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <!-- The same program plays both parts, depending on its name. -->
+  <Target Name="TwoNames" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
+    <Copy SourceFiles="$(OutDir)Fake.exe;$(OutDir)Fake.exe" DestinationFiles="$(OutDir)adb.exe;$(OutDir)scrcpy.exe" />
+    <WriteLinesToFile File="$(OutDir)scrcpy-server" Lines="not a real server" Overwrite="true" />
+  </Target>
+</Project>

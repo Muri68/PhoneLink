@@ -1,8 +1,6 @@
 bin/
 obj/
-out/
-fake/
-uitest/
-pictures/
-real/
-scrcpy.zip
+/out/
+/pictures/
+/real/
+/scrcpy.zip
