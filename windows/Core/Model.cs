@@ -646,17 +646,20 @@ public sealed class Model : INotifyPropertyChanged
     }
 
     /// <summary>Waits for the phone to be upright before releasing it: one lying flat would
-    /// otherwise stay in landscape once auto-rotate is back.</summary>
+    /// otherwise stay in landscape once auto-rotate is back. Android may write its own value over auto-rotate
+    /// when released in the middle of a turn, so that is checked and set again.</summary>
     string RestoreCommand
     {
         get
         {
             bool locked = settings.SavedRotation.StartsWith("lock ");
-            int turn = locked ? settings.SavedRotation[^1] - '0' : 0;
+            int turn = locked ? settings.SavedRotation[^1] - '0' : 0, auto = locked ? 0 : 1;
             return $"settings put system user_rotation {turn} && {{ i=0; while [ $i -lt 25 ]; do "
                 + $"[ \"$(dumpsys window displays | grep -o 'mCurrentRotation=ROTATION_[0-9]*')\" = mCurrentRotation=ROTATION_{turn * 90} ] && break; "
                 + "sleep 0.1; i=$((i+1)); done; wm fixed-to-user-rotation default; } "
-                + $"&& settings put system accelerometer_rotation {(locked ? 0 : 1)}";
+                + $"&& {{ i=0; while [ $i -lt 10 ]; do settings put system accelerometer_rotation {auto}; sleep 0.3; "
+                + $"[ \"$(settings get system accelerometer_rotation)\" = {auto} ] && break; i=$((i+1)); done; "
+                + $"[ \"$(settings get system accelerometer_rotation)\" = {auto} ]; }}";
         }
     }
 

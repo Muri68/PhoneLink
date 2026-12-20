@@ -118,6 +118,44 @@ static class Live
                 m.ToggleMirror();
                 await Wait("mirror closes", () => !m.Mirroring);
             }
+            if (what.Contains("sound"))
+            {
+                const string calculator = "com.coloros.calculator";
+                // Asks the phone whether its sound is being sent here, and the Mac whether it arrives.
+                async Task<bool> Captured() => (await Phone("dumpsys media.audio_flinger | grep -cE '^ *Input device: .*REMOTE_SUBMIX'")) is not ("0" or "");
+                async Task<string> Helper() => (await Runner.Run("/usr/bin/pgrep", ["-f", $"scrcpy --serial {serial} --no-video"])).Text;
+                async Task<long> Received(string pid)
+                {
+                    var line = (await Runner.Run("/usr/bin/nettop", ["-P", "-x", "-L1", "-p", pid])).Text.Split('\n')[^1].Split(',');
+                    return line.Length > 4 && long.TryParse(line[4], out var n) ? n : 0;
+                }
+                async Task<bool> Until(Func<Task<bool>> ok, double seconds = 12)
+                {
+                    var t = Stopwatch.StartNew();
+                    while (t.Elapsed.TotalSeconds < seconds) { if (await ok()) return true; await Task.Delay(100); }
+                    return false;
+                }
+                void Check(string name, bool ok) { if (!ok) bad++; Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {name}"); }
+                m.OpenApp(calculator);
+                Check("sound starts with an app window", await Until(async () => await Helper() != "" && await Captured()));
+                string pid = await Helper();
+                long start = await Received(pid);
+                Check("sound arrives", await Until(async () => await Received(pid) > start + 10000));
+                m.ToggleMirror();
+                await Wait("mirror opens beside it", () => m.Mirroring);
+                await Task.Delay(3000);
+                m.CloseApp(calculator);
+                await Wait("app window closes", () => !m.IsOpen(calculator));
+                start = await Received(pid);
+                Check("the same sound carries on through the mirror", await Until(async () => await Received(pid) > start + 10000) && await Helper() == pid && await Captured());
+                m.Sound = false;
+                Check("the sound switch stops it", await Until(async () => await Helper() == "" && !await Captured()));
+                m.Sound = true;
+                Check("and starts it again", await Until(async () => await Helper() != "" && await Captured()));
+                m.ToggleMirror();
+                await Wait("mirror closes", () => !m.Mirroring);
+                Check("sound goes back to the phone", await Until(async () => await Helper() == "" && !await Captured()));
+            }
             if (what.Contains("rotate"))
             {
                 async Task<bool> Sideways() => (await Phone("dumpsys window displays | grep -o 'mCurrentRotation=ROTATION_[0-9]*' | head -1")) is var r && (r.EndsWith("_90") || r.EndsWith("_270"));

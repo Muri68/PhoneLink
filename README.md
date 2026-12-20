@@ -17,7 +17,7 @@ It also has an icon in the menu bar (Mac) or next to the clock (Windows) with th
 
 ## Install on Windows
 
-The Windows version is new and marked as a test version: its windows and buttons are tested on Windows with a stand-in for the phone, and some of its phone features are tested with a real phone from a Mac, but it has not yet been used with a real phone on a Windows PC. Please [report problems](https://github.com/Muri68/PhoneLink/issues).
+The Windows version is new and marked as a test version: its windows and buttons are tested on Windows with a stand-in for the phone, and most of its phone features are tested with a real phone from a Mac, but it has not yet been used with a real phone on a Windows PC. Please [report problems](https://github.com/Muri68/PhoneLink/issues).
 
 1. You need Windows 10 (version 1809 or later) or Windows 11.
 2. Download the zip for your PC from [Releases](https://github.com/Muri68/PhoneLink/releases): **x64** for most PCs, **arm64** for PCs with a Snapdragon processor.
@@ -81,7 +81,7 @@ dotnet run --project Tests
 dotnet run --project App
 ```
 
-`Core` holds everything except the window, `App` is the window, and `UiTest` presses the app's real buttons, with `Fake` standing in for adb and scrcpy. GitHub runs all of this for every change. On a Mac with a phone connected, `dotnet run --project Tests -- live files apps app` tries `Core` with the real phone.
+`Core` holds everything except the window, `App` is the window, and `UiTest` presses the app's real buttons, with `Fake` standing in for adb and scrcpy. GitHub runs all of this for every change. On a Mac with a phone connected, `dotnet run --project Tests -- live files apps app alerts mirror sound rotate record` tries `Core` with the real phone.
 
 ## Credits
 
